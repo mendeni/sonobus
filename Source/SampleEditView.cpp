@@ -4,6 +4,7 @@
 
 
 #include "SampleEditView.h"
+#include "SonoAccessibility.h"
 
 #include <utility>
 #include <iostream>
@@ -35,6 +36,7 @@ lastOpenedDirectory(lastOpenedDirectoryString),
 mFileURL(soundSample == nullptr ? URL() : soundSample->getFileURL())
 {
     setOpaque(true);
+    setFocusContainerType(FocusContainerType::keyboardFocusContainer);
 
     if (!mFileURL.isEmpty()) {
         if (mFileURL.isLocalFile()) {
@@ -51,6 +53,19 @@ mFileURL(soundSample == nullptr ? URL() : soundSample->getFileURL())
     createVolumeInputs();
     createHotkeyInput();
     createButtonBar();
+}
+
+std::unique_ptr<ComponentTraverser> SampleEditView::createKeyboardFocusTraverser()
+{
+    return std::make_unique<SonoAccessibility::ScrollingKeyboardFocusTraverser>();
+}
+
+void SampleEditView::grabInitialFocus()
+{
+#if ! (JUCE_IOS || JUCE_ANDROID)
+    // (not on mobile, where it would bring up the on-screen keyboard)
+    mNameInput->grabKeyboardFocus();
+#endif
 }
 
 void SampleEditView::setEditMode(bool flag)
@@ -70,6 +85,8 @@ void SampleEditView::createNameInputs()
     addAndMakeVisible(mNameLabel.get());
 
     mNameInput = std::make_unique<TextEditor>("nameInput");
+    mNameInput->setTitle(TRANS("Name"));
+    mNameLabel->setAccessible(false); // the text field next to it carries this name
     mNameInput->setText(initialName);
     mNameInput->onReturnKey = [this]() {
         submitDialog(false);
@@ -90,6 +107,8 @@ void SampleEditView::createFilePathInputs()
     addAndMakeVisible(mFilePathLabel.get());
 
     mFilePathInput = std::make_unique<TextEditor>("filePathInput");
+    mFilePathInput->setTitle(TRANS("File"));
+    mFilePathLabel->setAccessible(false);
     mFilePathInput->setText(initialFilePath);
 #if JUCE_IOS || JUCE_ANDROID
     mFilePathInput->setReadOnly(true);
@@ -209,6 +228,7 @@ void SampleEditView::createVolumeInputs()
     mVolumeSlider->setSkewFactor(0.5);
     mVolumeSlider->setName("volumeSlider");
     mVolumeSlider->setTitle(TRANS("Playback gain level"));
+    mVolumeSlider->setWantsKeyboardFocus(true);
     mVolumeSlider->setSliderSnapsToMousePosition(false);
     mVolumeSlider->setDoubleClickReturnValue(true, 1.0);
     mVolumeSlider->setTextBoxIsEditable(true);
@@ -325,6 +345,7 @@ void SampleEditView::createHotkeyInput()
     mHotkeyButton->onClick = [this]() {
         if (mHotkeyButton->getToggleState()) {
             mHotkeyButton->setButtonText(TRANS("Press a key..."));
+            SonoAccessibility::announce(mHotkeyButton->getButtonText());
         }
     };
     addAndMakeVisible(mHotkeyButton.get());
@@ -350,6 +371,7 @@ std::unique_ptr<SonoDrawableButton> SampleEditView::createColourButton(const int
     colourButton->onClick = [this, index]() {
         selectedColour = BUTTON_COLOURS[index];
         updateColourButtonCheckmark();
+        SonoAccessibility::announce(mColourButtons[index]->getTitle());
 
         // Also update the eyedropper to reflect the current colour.
         auto& pickerButton = mColourButtons[mColourButtons.size() - 1];
@@ -370,6 +392,16 @@ void SampleEditView::updateColourButtonCheckmark()
     std::unique_ptr<Drawable> checkImage(Drawable::createFromImageData(BinaryData::checkmark_svg, BinaryData::checkmark_svgSize));
     auto selectedIndex = indexOfColour(selectedColour);
     auto buttonCount = mColourButtons.size() - 1; /* last one is custom colour */
+
+    // Say the name of each colour, and which one is selected
+    const StringArray colourNames { TRANS("Default colour"), TRANS("Red"), TRANS("Orange"), TRANS("Yellow"),
+                                    TRANS("Yellow green"), TRANS("Green"), TRANS("Cyan"), TRANS("Blue"),
+                                    TRANS("Purple"), TRANS("Pink"), TRANS("White"), TRANS("Custom colour") };
+    jassert(colourNames.size() == (int) BUTTON_COLOURS.size());
+
+    for (int i = 0; i < (int) mColourButtons.size(); ++i) {
+        mColourButtons[i]->setTitle(i == (int) selectedIndex ? colourNames[i] + ", " + TRANS("selected") : colourNames[i]);
+    }
 
     for (int i = 0; i < buttonCount; ++i) {
         auto& colourButton = mColourButtons[i];
@@ -538,6 +570,7 @@ bool SampleEditView::keyPressed(const KeyPress& keyPress)
     auto keyPressWithoutModifier = juce::KeyPress(keyPress.getKeyCode());
     mHotkeyButton->setButtonText(keyPressWithoutModifier.getTextDescriptionWithIcons());
     mHotkeyButton->setToggleState(false, dontSendNotification);
+    SonoAccessibility::announce(TRANS("Hotkey") + " " + keyPressWithoutModifier.getTextDescription());
     hotkeyCode = keyPress.getKeyCode();
     submitDialog(false);
     return true;

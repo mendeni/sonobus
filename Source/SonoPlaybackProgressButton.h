@@ -54,10 +54,20 @@ public:
             else if (mods.isRightButtonDown()) {
                 if (onSecondaryClick) onSecondaryClick(mods);
             }
+            else if (!mods.isAnyMouseButtonDown()) {
+                // no mouse button: pressed with the keyboard or by a screen reader
+                if (onPrimaryClick) onPrimaryClick(mods);
+            }
         }
 
         ignoreNextClick = false;
     }
+
+    /**
+     * Shift+F10 and the Applications (context menu) key do the same as a secondary click.
+     */
+    bool keyPressed (const KeyPress& key) override;
+    bool keyStateChanged (bool isKeyDown) override;
 
     void mouseDown (const MouseEvent& e) override
     {
@@ -123,6 +133,7 @@ private:
 
     bool showEditArea = true;
     bool posDragging = false;
+    bool menuKeyDown = false;
     
     /**
      * The RGB value of the button background color with an alpha of 0.

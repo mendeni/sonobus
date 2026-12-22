@@ -5,6 +5,7 @@
 
 #include <sstream>
 
+#include "SonoAccessibility.h"
 #include "SoundboardView.h"
 #include "SoundboardEditView.h"
 #include "SampleEditView.h"
@@ -51,6 +52,7 @@ void SoundboardView::createBasePanels()
     buttonBox.flexDirection = FlexBox::Direction::column;
 
     buttonViewport.setViewedComponent(&buttonContainer, false);
+    buttonViewport.setWantsKeyboardFocus(false); // the buttons inside take focus, not the scroll area
     addAndMakeVisible(buttonViewport);
 
     soundboardContainerBox.items.clear();
@@ -269,12 +271,39 @@ void SoundboardView::updateSoundboardSelector()
     }
 }
 
+String SoundboardView::getSpokenNameForSample(const SoundSample & sample)
+{
+    if (sample.getName().isNotEmpty()) {
+        return sample.getName();
+    }
+
+    if (!sample.getFileURL().isEmpty()) {
+        return sample.getFileURL().getFileName();
+    }
+
+    auto name = TRANS("Empty slot");
+    auto selectedBoardIndex = mBoardSelectComboBox->getSelectedItemIndex();
+
+    if (selectedBoardIndex >= 0 && selectedBoardIndex < processor->getNumberOfSoundboards()) {
+        int number = 1;
+        for (auto& other : processor->getSoundboard(selectedBoardIndex).getSamples()) {
+            if (&other == &sample) {
+                return name + " " + String(number);
+            }
+            ++number;
+        }
+    }
+
+    return name;
+}
+
 void SoundboardView::updateButton(SonoPlaybackProgressButton * playbackButton, SoundSample & sample)
 {
     playbackButton->setButtonColour(sample.getButtonColour());
 
     playbackButton->setButtonText(sample.getName());
     playbackButton->setTooltip(sample.getName());
+    playbackButton->setTitle(getSpokenNameForSample(sample));
 
     auto buttonAddress = playbackButton;
     if (sample.getButtonBehaviour() == SoundSample::ButtonBehaviour::HOLD) {
@@ -284,6 +313,16 @@ void SoundboardView::updateButton(SonoPlaybackProgressButton * playbackButton, S
             }
             else if (mods.isCommandDown()) {
                 if (onOpenSample) onOpenSample(sample);
+            }
+            else if (!mods.isAnyMouseButtonDown()) {
+                // The mouse plays these for as long as it's held down (see HoldSampleButtonMouseListener).
+                // From the keyboard, or a screen reader, press once to play and again to stop.
+                if (processor->getChannelProcessor()->findPlaybackManager(sample).has_value()) {
+                    stopSample(sample);
+                }
+                else {
+                    playSample(sample, buttonAddress);
+                }
             }
         };
     }
@@ -405,6 +444,7 @@ void SoundboardView::rebuildButtons()
     std::unique_ptr<Drawable> imageAdd(
             Drawable::createFromImageData(BinaryData::plus_icon_svg, BinaryData::plus_icon_svgSize)
     );
+    mAddSampleButton->setTitle(TRANS("Add Sample"));
     mAddSampleButton->setTooltip(TRANS("Add Sample"));
     mAddSampleButton->setImages(imageAdd.get());
     mAddSampleButton->setColour(TextButton::buttonColourId, Colours::transparentBlack);
@@ -871,8 +911,22 @@ void SoundboardView::clickedEditSoundSample(Component& button, SoundSample& samp
 {
     auto submitcallback = [this, &sample, &button](SampleEditView& editView) {
         if (editView.isDeleteSample()) {
+            int deletedIndex = 0;
+            while (deletedIndex < (int) mSoundButtons.size() && mSoundButtons[deletedIndex].get() != &button) {
+                ++deletedIndex;
+            }
+
             processor->deleteSoundSample(sample);
             rebuildButtons();
+
+            // The deleted button can't get keyboard focus back, so give it to the one that took its place
+            if (mSampleEditCalloutBox != nullptr) {
+                Component* next = mAddSampleButton.get();
+                if (deletedIndex < (int) mSoundButtons.size()) {
+                    next = mSoundButtons[deletedIndex].get();
+                }
+                SonoAccessibility::returnFocusWhenClosed(*mSampleEditCalloutBox, *next);
+            }
             
             // Send OSC update when sample deleted
             if (audioProcessor.getOSCEnabled()) {
@@ -929,6 +983,7 @@ void SoundboardView::clickedEditSoundSample(Component& button, SoundSample& samp
 
     
     auto wrap = std::make_unique<Viewport>();
+    wrap->setWantsKeyboardFocus(false);
     auto content = std::make_unique<SampleEditView>(submitcallback, gaincallback, &sample, mLastSampleBrowseDirectory.get());
 
     content->applyPlaybackOptionsToOthersCallback = applyToOthersCallback;
@@ -948,11 +1003,16 @@ void SoundboardView::clickedEditSoundSample(Component& button, SoundSample& samp
 
     content->setSize(wrap->getWidth() - (wrap->isVerticalScrollBarShown() ? wrap->getScrollBarThickness() : 0), (int)content->getMinimumContentHeight());
 
-    content.release();
+    auto * contentPtr = content.release();
 
     mSampleEditCalloutBox = & CallOutBox::launchAsynchronously(std::move(wrap),
                                                             bounds, dw, false);
     mSampleEditCalloutBox->addComponentListener(this);
+    mSampleEditCalloutBox->setTitle(TRANS("Edit Sample"));
+
+    // When the editor closes, put keyboard focus back on the button it was opened from
+    SonoAccessibility::returnFocusWhenClosed(*mSampleEditCalloutBox, button);
+    contentPtr->grabInitialFocus();
 }
 
 void SoundboardView::applyOptionsToAll(SoundSample & fromsample)

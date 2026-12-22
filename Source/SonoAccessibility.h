@@ -28,9 +28,12 @@ namespace SonoAccessibility
         Component* getDefaultComponent (Component* parentComponent) override;
     };
 
-    /** Installs an app-wide listener that scrolls any newly focused control into view
-        (covers focus moved by mouse, code, or the screen reader itself). Safe to call
-        more than once.
+    /** Installs an app-wide listener that:
+        - scrolls any newly focused control into view (covers focus moved by mouse, code,
+          or the screen reader itself),
+        - speaks the new value when the arrow keys change the focused Slider or ComboBox.
+          JUCE does raise a value-changed event for these, but JAWS stays silent on it.
+        Safe to call more than once.
     */
     void installFocusScroller();
 
