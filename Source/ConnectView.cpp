@@ -219,6 +219,7 @@ publicGroupsListModel(this)
 
     mServerShareButton = std::make_unique<SonoDrawableButton>("share", DrawableButton::ButtonStyle::ImageFitted);
     std::unique_ptr<Drawable> shareimg(Drawable::createFromImageData(BinaryData::copy_icon_svg, BinaryData::copy_icon_svgSize));
+    mServerShareButton->setTitle(TRANS("Share Link"));
     mServerShareButton->setImages(shareimg.get());
     mServerShareButton->addListener(this);
 

@@ -3,6 +3,7 @@
 
 
 #include "SonoMultiStateDrawableButton.h"
+#include "SonoAccessibility.h"
 
 SonoMultiStateDrawableButton::SonoMultiStateDrawableButton(const String& buttonName,
                                                            std::vector<std::unique_ptr<Drawable>> stateImages_,
@@ -20,6 +21,8 @@ SonoMultiStateDrawableButton::SonoMultiStateDrawableButton(const String& buttonN
 void SonoMultiStateDrawableButton::internalClickCallback(const ModifierKeys& keys)
 {
     setState(currentState + 1);
+
+    SonoAccessibility::announce(stateLabels[currentState]);
 
     setClickingTogglesState(false);
     Button::internalClickCallback(keys);

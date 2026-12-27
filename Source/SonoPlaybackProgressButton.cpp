@@ -34,6 +34,34 @@ void SonoPlaybackProgressButton::initStuff()
     editImage = Drawable::createFromImageData(BinaryData::dots_svg, BinaryData::dots_svgSize);
 }
 
+bool SonoPlaybackProgressButton::keyPressed(const KeyPress& key)
+{
+    if (key == KeyPress(KeyPress::F10Key, ModifierKeys::shiftModifier, 0)) {
+        if (onSecondaryClick) onSecondaryClick(key.getModifiers());
+        return true;
+    }
+
+    return TextButton::keyPressed(key);
+}
+
+bool SonoPlaybackProgressButton::keyStateChanged(bool isKeyDown)
+{
+#if JUCE_WINDOWS
+    // JUCE reports the Applications key as a key state change only, never as a KeyPress.
+    // 0x5d is VK_APPS, 0x10000 is JUCE's flag for non-character keys on Windows.
+    const bool menuDown = KeyPress::isKeyCurrentlyDown(0x10000 | 0x5d);
+    const bool menuPressed = menuDown && !menuKeyDown;
+    menuKeyDown = menuDown;
+
+    if (menuPressed) {
+        if (onSecondaryClick) onSecondaryClick(ModifierKeys());
+        return true;
+    }
+#endif
+
+    return TextButton::keyStateChanged(isKeyDown);
+}
+
 void SonoPlaybackProgressButton::setPlaybackPosition(double value)
 {
     playbackPosition = value;

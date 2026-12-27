@@ -16,6 +16,8 @@ LatencyMatchView::LatencyMatchView(SonobusAudioProcessor& proc) :  sonoSliderLNF
     mViewport->setViewedComponent(mRowsContainer.get(), false);
 
     mMainSlider = std::make_unique<Slider>(Slider::LinearBar,  Slider::TextBoxAbove);
+    mMainSlider->setTitle(TRANS("Target Latency"));
+    mMainSlider->setWantsKeyboardFocus(true);
     mMainSlider->setTextValueSuffix(" ms");
     //mMainSlider->getProperties().set ("noFill", true);
     mMainSlider->setScrollWheelEnabled(false);
@@ -26,12 +28,14 @@ LatencyMatchView::LatencyMatchView(SonobusAudioProcessor& proc) :  sonoSliderLNF
     mTitleLabel->setColour(Label::textColourId, Colour(0xeeffffff));
 
     mMainSliderLabel = std::make_unique<Label>("title", TRANS("Target Latency"));
+    mMainSliderLabel->setAccessible(false); // the slider carries this name
     mMainSliderLabel->setJustificationType(Justification::centred);
     mMainSliderLabel->setFont(Font(14, Font::plain));
     mMainSliderLabel->setColour(Label::textColourId, Colour(0xeeffffff));
 
     mCloseButton = std::make_unique<SonoDrawableButton>("x", DrawableButton::ButtonStyle::ImageFitted);
     std::unique_ptr<Drawable> ximg(Drawable::createFromImageData(BinaryData::x_icon_svg, BinaryData::x_icon_svgSize));
+    mCloseButton->setTitle(TRANS("Close"));
     mCloseButton->setImages(ximg.get());
     mCloseButton->setColour(DrawableButton::backgroundColourId, Colours::transparentBlack);
     mCloseButton->onClick = [this]() {
@@ -137,6 +141,7 @@ Slider * LatencyMatchView::createPeerLatSlider()
 Label * LatencyMatchView::createPeerLabel()
 {
     auto * label = new Label();
+    label->setAccessible(false); // the slider carries this name
     label->setFont(12);
     label->setColour(Label::textColourId, Colour(0xaaaaaaaa));
     label->setJustificationType(Justification::centredLeft);
@@ -239,6 +244,7 @@ void LatencyMatchView::updatePeerSliders()
         String peerstr;
         peerstr << latinfo.sourceName << String(" -> ") << latinfo.destName;
         label->setText(peerstr, dontSendNotification);
+        slider->setTitle(latinfo.sourceName + " " + TRANS("to") + " " + latinfo.destName);
 
         peerSlidersBox.items.add(FlexItem(minButtonWidth, minitemheight, *slider).withMargin(1).withFlex(0));
     }

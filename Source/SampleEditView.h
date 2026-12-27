@@ -109,6 +109,13 @@ public:
 
     bool keyPressed(const KeyPress& key) override;
 
+    std::unique_ptr<ComponentTraverser> createKeyboardFocusTraverser() override;
+
+    /**
+     * Puts keyboard focus on the first field, so keyboard and screen reader users land in the editor when it opens.
+     */
+    void grabInitialFocus();
+
     void paint(Graphics&) override;
 
     void resized() override;

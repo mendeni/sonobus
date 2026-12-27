@@ -277,6 +277,11 @@ private:
     void updateButton(SonoPlaybackProgressButton * button, SoundSample & sample);
 
     /**
+     * @return What a screen reader should call the button of the given sample.
+     */
+    String getSpokenNameForSample(const SoundSample & sample);
+
+    /**
      * Plays the sample at the given sampleIndex, does nothing when sampleIndex out of bounds.
      * @return true if a sound was played, false if no sound was played.
      */

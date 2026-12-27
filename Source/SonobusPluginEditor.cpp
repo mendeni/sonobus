@@ -866,6 +866,7 @@ SonobusAudioProcessorEditor::SonobusAudioProcessorEditor (SonobusAudioProcessor&
     //mChatButton->setColour(SonoTextButton::outlineColourId, Colours::transparentBlack);
     mChatButton->setColour(DrawableButton::backgroundOnColourId, Colour::fromFloatRGBA(0.2, 0.2, 0.2, 0.7));
     //mChatButton->setColour(DrawableButton::backgroundColourId, Colours::transparentBlack);
+    mChatButton->setTitle(TRANS("Show/Hide Chat"));
     mChatButton->setTooltip(TRANS("Show/Hide Chat"));
 
 
@@ -903,6 +904,7 @@ SonobusAudioProcessorEditor::SonobusAudioProcessorEditor (SonobusAudioProcessor&
         resized();
     };
     mSoundboardButton->setColour(DrawableButton::backgroundOnColourId, Colour::fromFloatRGBA(0.2, 0.2, 0.2, 0.7));
+    mSoundboardButton->setTitle(TRANS("Show/Hide Soundboard"));
     mSoundboardButton->setTooltip(TRANS("Show/Hide Soundboard"));
 
     mSoundboardSizeConstrainer = std::make_unique<ComponentBoundsConstrainer>();

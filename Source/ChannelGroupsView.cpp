@@ -1128,6 +1128,8 @@ void ChannelGroupsView::configLevelSlider(Slider * slider, bool monmode)
     
     slider->setTextBoxStyle(Slider::TextBoxAbove, true, 100, 12);
 
+    slider->setTitle(mPeerMode ? TRANS("Level") : monmode ? TRANS("Monitor") : TRANS("Pre Level"));
+
     if (monmode) {
         slider->setRange(0.0, 1.0, 0.0);
         slider->setMouseDragSensitivity(90);
@@ -1337,6 +1339,7 @@ ChannelGroupView * ChannelGroupsView::createChannelGroupView(bool first)
     pvf->nameLabel->setFont(15);
 
     pvf->nameEditor = std::make_unique<TextEditor>("name");
+    pvf->nameEditor->setTitle(TRANS("Input Group Name"));
     pvf->nameEditor->setFont(15 * SonoLookAndFeel::getFontScale());
     //pvf->nameEditor->setReadOnly(mPeerMode);
     auto edcb = [this,pvf]() {

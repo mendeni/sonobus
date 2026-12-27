@@ -71,16 +71,80 @@ Component* ScrollingKeyboardFocusTraverser::getDefaultComponent (Component* pare
 //==============================================================================
 namespace
 {
+    // The value as it's shown on screen, without any "Level: " style prefix
+    // (the screen reader has already said the control's name).
+    void speakCurrentValue (Component& c)
+    {
+        if (auto* slider = dynamic_cast<Slider*> (&c))
+        {
+            announce (slider->getTextFromValue (slider->getValue()).fromLastOccurrenceOf (": ", false, false).trim());
+        }
+        else if (auto* combo = dynamic_cast<ComboBox*> (&c))
+        {
+            const auto index = combo->getSelectedItemIndex();
+
+            if (index >= 0)
+                announce (combo->getText() + ", " + String (index + 1) + " " + TRANS ("of") + " " + String (combo->getNumItems()));
+        }
+    }
+
     struct FocusScroller : public FocusChangeListener,
+                           public KeyListener,
                            public DeletedAtShutdown
     {
         FocusScroller()             { Desktop::getInstance().addFocusChangeListener (this); }
-        ~FocusScroller() override   { Desktop::getInstance().removeFocusChangeListener (this); clearSingletonInstance(); }
+
+        ~FocusScroller() override
+        {
+            Desktop::getInstance().removeFocusChangeListener (this);
+            stopWatchingKeys();
+            clearSingletonInstance();
+        }
 
         void globalFocusChanged (Component* focused) override
         {
             scrollIntoView (focused);
+
+            if (focused == watched.getComponent())
+                return;
+
+            stopWatchingKeys();
+
+            if (dynamic_cast<Slider*> (focused) != nullptr || dynamic_cast<ComboBox*> (focused) != nullptr)
+            {
+                watched = focused;
+                focused->addKeyListener (this);
+            }
         }
+
+        // Only the user's own arrow keys are spoken, not changes from the mouse, automation or OSC.
+        bool keyPressed (const KeyPress& key, Component* origin) override
+        {
+            const bool isArrow = key.isKeyCode (KeyPress::upKey)   || key.isKeyCode (KeyPress::downKey)
+                              || key.isKeyCode (KeyPress::leftKey) || key.isKeyCode (KeyPress::rightKey);
+
+            if (isArrow && origin != nullptr && origin->isEnabled() && ! key.getModifiers().isAnyModifierKeyDown())
+            {
+                // The control handles the key after this returns, so speak once it has
+                MessageManager::callAsync ([safe = Component::SafePointer<Component> (origin)]
+                {
+                    if (safe != nullptr && safe->hasKeyboardFocus (false))
+                        speakCurrentValue (*safe);
+                });
+            }
+
+            return false;
+        }
+
+        void stopWatchingKeys()
+        {
+            if (watched != nullptr)
+                watched->removeKeyListener (this);
+
+            watched = nullptr;
+        }
+
+        Component::SafePointer<Component> watched;
 
         JUCE_DECLARE_SINGLETON_INLINE (FocusScroller, false)
     };
