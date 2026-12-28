@@ -419,6 +419,8 @@ public:
 
     void setRemotePeerAutoresizeBufferMode(int index, AutoNetBufferMode flag);
     AutoNetBufferMode getRemotePeerAutoresizeBufferMode(int index, bool & initCompleted) const;
+    void setRememberAutoNetbuf(bool remember);
+    bool getRememberAutoNetbuf() const { return mRememberAutoNetbuf; }
 
     // acceptable limit for drop rate in dropinstance/second, above which it will adjust the jitter buffer in Auto modes
     void setAutoresizeBufferDropRateThreshold(float);
@@ -866,7 +868,7 @@ private:
     struct PeerStateCache
     {
         PeerStateCache();
-        ValueTree getValueTree() const;
+        ValueTree getValueTree(bool rememberAutoNetbuf) const;
         void setFromValueTree(const ValueTree & val);
 
         String name;
@@ -1049,6 +1051,7 @@ private:
 
 
     int defaultAutoNetbufMode = AutoNetBufferModeAutoFull;
+    bool mRememberAutoNetbuf = false;
     
     bool mChangingDefaultAudioCodecChangesAll = false;
     bool mChangingDefaultRecvAudioCodecChangesAll = false;

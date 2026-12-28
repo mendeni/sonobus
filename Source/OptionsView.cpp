@@ -126,6 +126,10 @@ OptionsView::OptionsView(SonobusAudioProcessor& proc, std::function<AudioDeviceM
 
     mOptionsAutosizeDefaultChoice->setTooltip(TRANS("This controls how the jitter buffers are automatically adjusted based on network conditions. The Auto mode is the recommended choice as it will adjust the jitter buffers up or down based on current conditions. The Auto-Up will only make the buffers larger. The Initial Auto will do an initial adjustment from the smallest value and once it stabilizes will no longer change, even if network conditions worsen. Manual will let you set the jitter buffer manually, leaving it up to you to deal with if network conditions change, but can be useful with known users."));
 
+    mOptionsRememberAutoNetbufButton = std::make_unique<ToggleButton>(TRANS("Remember Auto Jitter Buffer"));
+    mOptionsRememberAutoNetbufButton->addListener(this);
+    mOptionsRememberAutoNetbufButton->setTooltip(TRANS("When enabled, save each Auto peer's receive jitter buffer and restore it when they reconnect. Manual is always saved."));
+
     mOptionsFormatChoiceDefaultChoice = std::make_unique<SonoChoiceButton>();
     mOptionsFormatChoiceDefaultChoice->setTitle(TRANS("Default Send Quality"));
 
@@ -461,6 +465,7 @@ OptionsView::OptionsView(SonobusAudioProcessor& proc, std::function<AudioDeviceM
     mOptionsComponent->addAndMakeVisible(mOptionsAutosizeStaticLabel.get());
     mOptionsComponent->addAndMakeVisible(mBufferTimeSlider.get());
     mOptionsComponent->addAndMakeVisible(mOptionsAutosizeDefaultChoice.get());
+    mOptionsComponent->addAndMakeVisible(mOptionsRememberAutoNetbufButton.get());
     mOptionsComponent->addAndMakeVisible(mOptionsFormatChoiceDefaultChoice.get());
     mOptionsComponent->addAndMakeVisible(mOptionsFormatChoiceStaticLabel.get());
     //mOptionsComponent->addAndMakeVisible(mOptionsHearLatencyButton.get());
@@ -714,6 +719,7 @@ void OptionsView::updateState(bool ignorecheck)
 {
     mOptionsFormatChoiceDefaultChoice->setSelectedItemIndex(processor.getDefaultAudioCodecFormat(), dontSendNotification);
     mOptionsAutosizeDefaultChoice->setSelectedId((int)processor.getDefaultAutoresizeBufferMode(), dontSendNotification);
+    mOptionsRememberAutoNetbufButton->setToggleState(processor.getRememberAutoNetbuf(), dontSendNotification);
 
     mOptionsChangeAllFormatButton->setToggleState(processor.getChangingDefaultAudioCodecSetsExisting(), dontSendNotification);
 
@@ -863,6 +869,11 @@ void OptionsView::updateLayout()
     optionsNetbufBox.items.add(FlexItem(4, 12));
     optionsNetbufBox.items.add(FlexItem(80, minitemheight, *mOptionsAutosizeDefaultChoice).withMargin(0).withFlex(0));
 
+    optionsRememberAutoNetbufBox.items.clear();
+    optionsRememberAutoNetbufBox.flexDirection = FlexBox::Direction::row;
+    optionsRememberAutoNetbufBox.items.add(FlexItem(12, 12));
+    optionsRememberAutoNetbufBox.items.add(FlexItem(200, minpassheight, *mOptionsRememberAutoNetbufButton).withMargin(0).withFlex(1));
+
     optionsSendQualBox.items.clear();
     optionsSendQualBox.flexDirection = FlexBox::Direction::row;
     optionsSendQualBox.items.add(FlexItem(minButtonWidth, minitemheight, *mOptionsFormatChoiceStaticLabel).withMargin(0).withFlex(1));
@@ -1010,6 +1021,8 @@ void OptionsView::updateLayout()
     optionsBox.items.add(FlexItem(100, minitemheight - 10, optionsChangeAllQualBox).withMargin(1).withFlex(0));
     optionsBox.items.add(FlexItem(4, 4));
     optionsBox.items.add(FlexItem(100, minitemheight, optionsNetbufBox).withMargin(2).withFlex(0));
+    optionsBox.items.add(FlexItem(4, 3));
+    optionsBox.items.add(FlexItem(100, minpassheight, optionsRememberAutoNetbufBox).withMargin(2).withFlex(0));
     optionsBox.items.add(FlexItem(4, 3));
     optionsBox.items.add(FlexItem(100, minitemheight, optionsAutoDropThreshBox).withMargin(2).withFlex(0));
     optionsBox.items.add(FlexItem(4, 3));
@@ -1373,6 +1386,9 @@ void OptionsView::buttonClicked (Button* buttonThatWasClicked)
         if (processor.getOSCEnabled()) {
             processor.getOSCManager().sendMessage("/OptionsChangeAllFormatButton", mOptionsChangeAllFormatButton->getToggleState() ? 1 : 0);
         }
+    }
+    else if (buttonThatWasClicked == mOptionsRememberAutoNetbufButton.get()) {
+        processor.setRememberAutoNetbuf(mOptionsRememberAutoNetbufButton->getToggleState());
     }
     else if (buttonThatWasClicked == mOptionsRecSelfPostFxButton.get()) {
         processor.setSelfRecordingPreFX(!mOptionsRecSelfPostFxButton->getToggleState());
@@ -1747,4 +1763,3 @@ void OptionsView::paint(Graphics & g)
     g.drawRoundedRectangle(bounds.toFloat(), 6.0f, 0.5f);
 */
 }
-
