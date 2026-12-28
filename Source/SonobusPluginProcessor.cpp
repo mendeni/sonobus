@@ -6176,7 +6176,9 @@ void SonobusAudioProcessor::commitCacheForPeer(RemotePeer * retpeer)
     }
 
     PeerStateCache newcache;
-    newcache.netbuf = retpeer->buffertimeMs;
+    newcache.netbuf = retpeer->autosizeBufferMode == AutoNetBufferModeAutoFull
+        ? mBufferTime.get() * 1000.0f
+        : retpeer->buffertimeMs;
     newcache.netbufauto = retpeer->autosizeBufferMode;
     newcache.name = retpeer->userName;
     newcache.sendFormat = retpeer->formatIndex;
@@ -6237,7 +6239,9 @@ bool SonobusAudioProcessor::findAndLoadCacheForPeer(RemotePeer * retpeer)
     if (found != mPeerStateCacheMap.end()) {
         const PeerStateCache & cache = found->second;
         retpeer->autosizeBufferMode = (AutoNetBufferMode) cache.netbufauto;
-        retpeer->buffertimeMs = cache.netbuf;
+        retpeer->buffertimeMs = cache.netbufauto == AutoNetBufferModeAutoFull
+            ? mBufferTime.get() * 1000.0f
+            : cache.netbuf;
         retpeer->formatIndex = cache.sendFormat;
         retpeer->numChanGroups = cache.numChanGroups; // restore this?
         retpeer->gain = cache.mainGain;
@@ -8995,7 +8999,9 @@ ValueTree SonobusAudioProcessor::PeerStateCache::getValueTree() const
     ValueTree item(peerStateCacheKey);
     
     item.setProperty(peerNameKey, name, nullptr);
-    item.setProperty(peerNetbufKey, netbuf, nullptr);
+    if (netbufauto != SonobusAudioProcessor::AutoNetBufferModeAutoFull) {
+        item.setProperty(peerNetbufKey, netbuf, nullptr);
+    }
     item.setProperty(peerNetbufAutoKey, netbufauto, nullptr);
     item.setProperty(peerSendFormatKey, sendFormat, nullptr);
     item.setProperty(numChanGroupsKey, numChanGroups, nullptr);
