@@ -189,6 +189,8 @@ protected:
 
     std::unique_ptr<Label> mOptionsMaxRecvPaddingLabel;
     std::unique_ptr<Slider> mOptionsMaxRecvPaddingSlider;
+    std::unique_ptr<Label> mOptionsSendDelayLabel;
+    std::unique_ptr<Slider> mOptionsSendDelaySlider;
 
     std::unique_ptr<SonoChoiceButton> mOptionsLanguageChoice;
     std::unique_ptr<Label> mOptionsLanguageLabel;
@@ -243,6 +245,7 @@ protected:
     FlexBox optionsAllowBluetoothBox;
     FlexBox optionsAutoDropThreshBox;
     FlexBox optionsMaxRecvPaddingBox;
+    FlexBox optionsSendDelayBox;
     FlexBox optionsPluginDefaultBox;
     FlexBox optionsOSCEnabledBox;
     FlexBox optionsOSCSendStateOnStartBox;
@@ -285,6 +288,7 @@ protected:
     std::unique_ptr<AudioProcessorValueTreeState::SliderAttachment> mBufferTimeAttachment;
     std::unique_ptr<AudioProcessorValueTreeState::SliderAttachment> mDefaultLevelAttachment;
     std::unique_ptr<AudioProcessorValueTreeState::SliderAttachment> mMaxRecvPaddingAttachment;
+    std::unique_ptr<AudioProcessorValueTreeState::SliderAttachment> mSendDelayAttachment;
 
 
     // keep this down here, so it gets destroyed early
