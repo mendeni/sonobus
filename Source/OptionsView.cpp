@@ -390,7 +390,7 @@ OptionsView::OptionsView(SonobusAudioProcessor& proc, std::function<AudioDeviceM
     configLabel(mOptionsMaxRecvPaddingLabel.get(), false);
     mOptionsMaxRecvPaddingLabel->setJustificationType(Justification::centredLeft);
 
-    auto senddelayname = TRANS("Send Audio Delay");
+    auto senddelayname = TRANS("Audio Send Delay");
     mOptionsSendDelaySlider = std::make_unique<Slider>(Slider::LinearBar, Slider::TextBoxRight);
     mOptionsSendDelaySlider->setTitle(senddelayname);
     mOptionsSendDelaySlider->setRange(0.0, 1000.0, 1.0);

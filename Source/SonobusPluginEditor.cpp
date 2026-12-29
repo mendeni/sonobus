@@ -938,7 +938,7 @@ SonobusAudioProcessorEditor::SonobusAudioProcessorEditor (SonobusAudioProcessor&
     std::unique_ptr<Drawable> backimg(Drawable::createFromImageData(BinaryData::reset_buffer_icon_svg, BinaryData::reset_buffer_icon_svgSize));
     mBufferMinButton->setImages(backimg.get());
     mBufferMinButton->addListener(this);
-    mBufferMinButton->setTooltip(TRANS("Resets jitter buffer to the minimum for all."));
+    mBufferMinButton->setTooltip(TRANS("Resets jitter buffer to the minimum for all (with auto)."));
     mBufferMinButton->setTitle(TRANS("Reset All Jitter Buffers"));
     mBufferMinButton->setAlpha(0.8f);
 
