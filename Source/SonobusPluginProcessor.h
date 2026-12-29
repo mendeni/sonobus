@@ -278,6 +278,7 @@ public:
     static String paramInputReverbDamping;
     static String paramInputReverbPreDelay;
     static String paramMaxRecvPaddingMs;
+    static String paramSendDelayMs;
 
     struct EndpointState;
     struct RemoteSink;
@@ -945,6 +946,7 @@ private:
     void updateRemotePeerSendChannels(int index, RemotePeer * remote);
 
     void setupSourceFormatsForAll();
+    void setupRemoteSendDelay(RemotePeer * peer);
     ValueTree getSendUserFormatLayoutTree();
 
     void applyLayoutFormatToPeer(RemotePeer * remote, const ValueTree & valtree);
@@ -1028,6 +1030,7 @@ private:
     Atomic<bool>   mSyncMetStartToPlayback  { false };
     Atomic<bool>   mReconnectAfterServerLoss  { true };
     Atomic<float>   mMaxRecvPaddingMs  { 0.0f };
+    Atomic<float>   mSendDelayMs  { 0.0f };
 
     Atomic<float>   mInputReverbLevel  { 1.0f };
     Atomic<float>   mInputReverbSize  { 0.15f };

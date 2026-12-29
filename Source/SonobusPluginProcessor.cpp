@@ -19,6 +19,7 @@
 #include "mtdm.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "LatencyMeasurer.h"
 #include "Metronome.h"
@@ -80,6 +81,7 @@ String SonobusAudioProcessor::paramInputReverbSize  ("inreverbsize");
 String SonobusAudioProcessor::paramInputReverbDamping  ("inreverbdamp");
 String SonobusAudioProcessor::paramInputReverbPreDelay  ("inreverbpredelay");
 String SonobusAudioProcessor::paramMaxRecvPaddingMs  ("maxrecvpadms");
+String SonobusAudioProcessor::paramSendDelayMs  ("senddelayms");
 
 static String recentsCollectionKey("RecentConnections");
 static String recentsItemKey("ServerConnectionInfo");
@@ -311,6 +313,10 @@ struct SonobusAudioProcessor::RemotePeer {
     int sendChannels = 1; // actual current send channel count
     int nominalSendChannels = 1; // 0 matches input, 1 is 1, 2 is 2
     int sendChannelsOverride = -1; // -1 don't override
+    std::unique_ptr<juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear>> sendDelayLine;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> sendDelaySmoother;
+    int sendDelayChannels = 0;
+    double sendDelaySampleRate = 0.0;
     int recvChannels = 0;
     float recvPan[MAX_PANNERS];
     float recvStereoPan[MAX_PANNERS]; // only use 2
@@ -700,6 +706,9 @@ mState (*this, &mUndoManager, "SonoBusAoO",
                                           [](float v, int maxlen) -> String { return String(v, 0) + " ms"; }, 
                                           [](const String& s) -> float { return s.getFloatValue(); }),
     std::make_unique<AudioParameterBool>(ParameterID(paramSyncMetToFilePlayback, 1), TRANS ("Sync Met to File Playback"), false),
+    std::make_unique<AudioParameterFloat>(ParameterID(paramSendDelayMs, 1),     TRANS ("Send Audio Delay"),    NormalisableRange<float>(0.0, 1000.0, 1.0, 1.0), mSendDelayMs.get(), "", AudioProcessorParameter::genericParameter,
+                                          [](float v, int maxlen) -> String { return String(v, 0) + " ms"; },
+                                          [](const String& s) -> float { return s.getFloatValue(); }),
 
 })
 {
@@ -741,6 +750,7 @@ mState (*this, &mUndoManager, "SonoBusAoO",
     mState.addParameterListener (paramInputReverbDamping, this);
     mState.addParameterListener (paramInputReverbPreDelay, this);
     mState.addParameterListener (paramMaxRecvPaddingMs, this);
+    mState.addParameterListener (paramSendDelayMs, this);
 
     for (int i=0; i < MAX_PEERS; ++i) {
         for (int j=0; j < MAX_PEERS; ++j) {
@@ -1462,6 +1472,7 @@ void SonobusAudioProcessor::setRemotePeerAudioCodecFormat(int index, int formatI
     if (remote->oursource) {
         setupSourceFormat(remote, remote->oursource.get());
         remote->oursource->setup(getSampleRate(), currSamplesPerBlock, remote->sendChannels);
+        setupRemoteSendDelay(remote);
         //remote->oursource->setup(getSampleRate(), remote->packetsize    , getTotalNumOutputChannels());        
         
         setupSourceFormat(remote, remote->latencysource.get(), true);
@@ -5292,6 +5303,7 @@ void SonobusAudioProcessor::updateRemotePeerSendChannels(int index, RemotePeer *
             //setupSourceUserFormat(remote, remote->oursource.get());
 
             remote->oursource->setup(getSampleRate(), currSamplesPerBlock, remote->sendChannels);
+            setupRemoteSendDelay(remote);
 
             updateRemotePeerUserFormat(index);
         }
@@ -5773,6 +5785,10 @@ bool SonobusAudioProcessor::getRemotePeerLatencyInfo(int index, LatencyInfo & re
             retinfo.legacy = true;
         }
 
+        const auto sendDelayMs = mSendDelayMs.get();
+        retinfo.outgoingMs += sendDelayMs;
+        retinfo.totalRoundtripMs += sendDelayMs;
+
         return true;
     }
     return false;          
@@ -6084,6 +6100,7 @@ SonobusAudioProcessor::RemotePeer * SonobusAudioProcessor::doAddRemotePeerIfNece
         retpeer->oursource->setup(getSampleRate(), currSamplesPerBlock, retpeer->sendChannels);
         retpeer->oursource->set_buffersize(sendbufsize);
         retpeer->oursource->set_packetsize(retpeer->packetsize);        
+        setupRemoteSendDelay(retpeer);
         //setupSourceUserFormat(retpeer, retpeer->oursource.get());
 
         setupSourceFormat(retpeer, retpeer->latencysource.get(), true);
@@ -6893,6 +6910,9 @@ void SonobusAudioProcessor::parameterChanged (const String &parameterID, float n
     else if (parameterID == paramMaxRecvPaddingMs) {
         mMaxRecvPaddingMs = newValue;
     }
+    else if (parameterID == paramSendDelayMs) {
+        mSendDelayMs = newValue;
+    }
 
 }
 
@@ -7151,6 +7171,28 @@ void SonobusAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     sendRemotePeerInfoUpdate();
 }
 
+void SonobusAudioProcessor::setupRemoteSendDelay(RemotePeer * peer)
+{
+    const auto sampleRate = getSampleRate();
+    const auto numChannels = jmax(1, peer->sendChannels);
+    if (sampleRate <= 0.0)
+        return;
+
+    if (!peer->sendDelayLine
+        || peer->sendDelayChannels < numChannels
+        || peer->sendDelaySampleRate != sampleRate)
+    {
+        const auto maxDelaySamples = (int) std::ceil(sampleRate);
+        peer->sendDelayLine = std::make_unique<juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear>>(maxDelaySamples);
+        peer->sendDelayLine->prepare({ sampleRate, (juce::uint32) jmax(1, currSamplesPerBlock), (juce::uint32) numChannels });
+        peer->sendDelayLine->reset();
+        peer->sendDelaySmoother.reset(sampleRate, 0.05);
+        peer->sendDelaySmoother.setCurrentAndTargetValue(0.0f);
+        peer->sendDelayChannels = numChannels;
+        peer->sendDelaySampleRate = sampleRate;
+    }
+}
+
 void SonobusAudioProcessor::setupSourceFormatsForAll()
 {
     const ScopedReadLock sl (mCoreLock);
@@ -7178,6 +7220,7 @@ void SonobusAudioProcessor::setupSourceFormatsForAll()
             s->oursource->setup(sampleRate, currSamplesPerBlock, s->sendChannels);  // todo use inchannels maybe?
             float sendbufsize = jmax(10.0, SENDBUFSIZE_SCALAR * 1000.0f * currSamplesPerBlock / getSampleRate());
             s->oursource->set_buffersize(sendbufsize);
+            setupRemoteSendDelay(s);
 
         }
         if (s->oursink) {
@@ -8079,6 +8122,20 @@ void SonobusAudioProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer
                 }
                 
                 
+                if (remote->sendDelayLine && sendchans <= remote->sendDelayChannels) {
+                    const auto delaySamples = mSendDelayMs.get() * (float) getSampleRate() * 0.001f;
+                    remote->sendDelaySmoother.setTargetValue(delaySamples);
+
+                    for (int sample = 0; sample < numSamples; ++sample) {
+                        const auto currentDelay = remote->sendDelaySmoother.getNextValue();
+                        for (int channel = 0; channel < sendchans; ++channel) {
+                            auto* samples = workBuffer.getWritePointer(channel);
+                            remote->sendDelayLine->pushSample(channel, samples[sample]);
+                            samples[sample] = remote->sendDelayLine->popSample(channel, currentDelay);
+                        }
+                    }
+                }
+
                 remote->oursource->process((const float **)workBuffer.getArrayOfReadPointers(), numSamples, t);
                 
                 //remote->sendMeterSource.measureBlock (workBuffer);

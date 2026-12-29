@@ -390,6 +390,27 @@ OptionsView::OptionsView(SonobusAudioProcessor& proc, std::function<AudioDeviceM
     configLabel(mOptionsMaxRecvPaddingLabel.get(), false);
     mOptionsMaxRecvPaddingLabel->setJustificationType(Justification::centredLeft);
 
+    auto senddelayname = TRANS("Audio Send Delay");
+    mOptionsSendDelaySlider = std::make_unique<Slider>(Slider::LinearBar, Slider::TextBoxRight);
+    mOptionsSendDelaySlider->setTitle(senddelayname);
+    mOptionsSendDelaySlider->setRange(0.0, 1000.0, 1.0);
+    mOptionsSendDelaySlider->setName("senddelay");
+    mOptionsSendDelaySlider->setTextValueSuffix(" ms");
+    mOptionsSendDelaySlider->setSliderSnapsToMousePosition(false);
+    mOptionsSendDelaySlider->setChangeNotificationOnlyOnRelease(true);
+    mOptionsSendDelaySlider->setDoubleClickReturnValue(true, 0.0);
+    mOptionsSendDelaySlider->setTextBoxIsEditable(true);
+    mOptionsSendDelaySlider->setScrollWheelEnabled(false);
+    mOptionsSendDelaySlider->setColour(Slider::trackColourId, Colour::fromFloatRGBA(0.1, 0.4, 0.6, 0.3));
+    mOptionsSendDelaySlider->setWantsKeyboardFocus(true);
+    mSendDelayAttachment = std::make_unique<AudioProcessorValueTreeState::SliderAttachment> (processor.getValueTreeState(), SonobusAudioProcessor::paramSendDelayMs, *mOptionsSendDelaySlider);
+    mOptionsSendDelaySlider->setTooltip(TRANS("Adds up to 1000 ms of delay to audio sent to other participants. This does not delay your local monitoring. The default is 0 ms."));
+
+    mOptionsSendDelayLabel = std::make_unique<Label>("", senddelayname);
+    mOptionsSendDelayLabel->setAccessible(false);
+    configLabel(mOptionsSendDelayLabel.get(), false);
+    mOptionsSendDelayLabel->setJustificationType(Justification::centredLeft);
+
     // OSC Enable toggle
     mOSCEnabledButton = std::make_unique<ToggleButton>(TRANS("Enable OSC"));
     mOSCEnabledButton->addListener(this);
@@ -485,6 +506,8 @@ OptionsView::OptionsView(SonobusAudioProcessor& proc, std::function<AudioDeviceM
     mOptionsComponent->addAndMakeVisible(mOptionsAutoDropThreshLabel.get());
     mOptionsComponent->addAndMakeVisible(mOptionsMaxRecvPaddingSlider.get());
     mOptionsComponent->addAndMakeVisible(mOptionsMaxRecvPaddingLabel.get());
+    mOptionsComponent->addAndMakeVisible(mOptionsSendDelaySlider.get());
+    mOptionsComponent->addAndMakeVisible(mOptionsSendDelayLabel.get());
     
     // Add OSC Configuration UI elements
     mOptionsComponent->addAndMakeVisible(mOSCEnabledButton.get());
@@ -907,6 +930,11 @@ void OptionsView::updateLayout()
     optionsMaxRecvPaddingBox.items.add(FlexItem(42, 12));
     optionsMaxRecvPaddingBox.items.add(FlexItem(100, minitemheight, *mOptionsMaxRecvPaddingSlider).withMargin(0).withFlex(1));
 
+    optionsSendDelayBox.items.clear();
+    optionsSendDelayBox.flexDirection = FlexBox::Direction::row;
+    optionsSendDelayBox.items.add(FlexItem(42, 12));
+    optionsSendDelayBox.items.add(FlexItem(100, minitemheight, *mOptionsSendDelaySlider).withMargin(0).withFlex(1));
+
     // OSC Configuration layout
     optionsOSCEnabledBox.items.clear();
     optionsOSCEnabledBox.flexDirection = FlexBox::Direction::row;
@@ -1027,6 +1055,8 @@ void OptionsView::updateLayout()
     optionsBox.items.add(FlexItem(100, minitemheight, optionsAutoDropThreshBox).withMargin(2).withFlex(0));
     optionsBox.items.add(FlexItem(4, 3));
     optionsBox.items.add(FlexItem(100, minitemheight, optionsMaxRecvPaddingBox).withMargin(2).withFlex(0));
+    optionsBox.items.add(FlexItem(4, 3));
+    optionsBox.items.add(FlexItem(100, minitemheight, optionsSendDelayBox).withMargin(2).withFlex(0));
     optionsBox.items.add(FlexItem(4, 10));
     
     // Add OSC Configuration boxes
@@ -1191,6 +1221,7 @@ void OptionsView::resized()  {
     mOptionsAutoDropThreshLabel->setBounds(mOptionsAutoDropThreshSlider->getBounds().removeFromLeft(mOptionsAutoDropThreshSlider->getWidth()*0.75));
 
     mOptionsMaxRecvPaddingLabel->setBounds(mOptionsMaxRecvPaddingSlider->getBounds().removeFromLeft(mOptionsMaxRecvPaddingSlider->getWidth()*0.75));
+    mOptionsSendDelayLabel->setBounds(mOptionsSendDelaySlider->getBounds().removeFromLeft(mOptionsSendDelaySlider->getWidth()*0.75));
 
 }
 
