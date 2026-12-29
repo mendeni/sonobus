@@ -161,6 +161,7 @@ protected:
     std::unique_ptr<SonoChoiceButton> mOptionsFormatChoiceDefaultChoice;
     std::unique_ptr<Label>  mOptionsAutosizeStaticLabel;
     std::unique_ptr<Label>  mOptionsFormatChoiceStaticLabel;
+    std::unique_ptr<ToggleButton> mOptionsRememberAutoNetbufButton;
 
     std::unique_ptr<ToggleButton> mOptionsUseSpecificUdpPortButton;
     std::unique_ptr<TextEditor>  mOptionsUdpPortEditor;
@@ -225,6 +226,7 @@ protected:
 
     FlexBox optionsBox;
     FlexBox optionsNetbufBox;
+    FlexBox optionsRememberAutoNetbufBox;
     FlexBox optionsSendQualBox;
     FlexBox optionsHearlatBox;
     FlexBox optionsUdpBox;

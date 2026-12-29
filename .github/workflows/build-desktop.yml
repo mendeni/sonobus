@@ -47,8 +47,8 @@ jobs:
       - name: Stage VST3 Install Script (macOS)
         if: runner.os == 'macOS'
         run: |
-           cp util/install-macos-vst3.sh build/SonoBusMendeni_artefacts/Release
-           cp util/install-macos-standalone.sh build/SonoBusMendeni_artefacts/Release
+           cp mac/install-vst3.sh build/SonoBusMendeni_artefacts/Release
+           cp mac/install-standalone.sh build/SonoBusMendeni_artefacts/Release
            cp doc/README.install-mac.txt build/SonoBusMendeni_artefacts/Release/README.txt
 
       - name: Upload Sonobus artifacts (Windows & Linux)
@@ -70,7 +70,7 @@ jobs:
             build/SonoBusMendeni_artefacts/Release/Standalone
             build/SonoBusMendeni_artefacts/Release/VST3
             build/SonoBusMendeni_artefacts/Release/README.txt
-            build/SonoBusMendeni_artefacts/Release/install-macos-vst3.sh
-            build/SonoBusMendeni_artefacts/Release/install-macos-standalone.sh
+            build/SonoBusMendeni_artefacts/Release/install-vst3.sh
+            build/SonoBusMendeni_artefacts/Release/install-standalone.sh
             build/SonoBusMendeni_artefacts/Release/SonoBusMendeni.tosc
 

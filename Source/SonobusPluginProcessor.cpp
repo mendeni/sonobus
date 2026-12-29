@@ -89,6 +89,7 @@ static String useSpecificUdpPortKey("UseUdpPort");
 static String changeQualForAllKey("ChangeQualForAll");
 static String changeRecvQualForAllKey("ChangeRecvQualForAll");
 static String defRecordOptionsKey("DefaultRecordingOptions");
+static String rememberAutoNetbufKey("RememberAutoNetbuf");
 static String defRecordFormatKey("DefaultRecordingFormat");
 static String defRecordBitsKey("DefaultRecordingBitsPerSample");
 static String recordSelfPreFxKey("RecordSelfPreFx");
@@ -1427,6 +1428,23 @@ void SonobusAudioProcessor::setDefaultAutoresizeBufferMode(AutoNetBufferMode fla
     defaultAutoNetbufMode = flag;
     mDefaultAutoNetbufModeParam->setValueNotifyingHost(mDefaultAutoNetbufModeParam->convertTo0to1(defaultAutoNetbufMode));
 
+}
+
+void SonobusAudioProcessor::setRememberAutoNetbuf(bool remember)
+{
+    if (mRememberAutoNetbuf == remember) {
+        return;
+    }
+
+    mRememberAutoNetbuf = remember;
+    if (!remember) {
+        const float defaultBufferMs = mBufferTime.get() * 1000.0f;
+        for (auto & cachedPeer : mPeerStateCacheMap) {
+            if (cachedPeer.second.netbufauto == AutoNetBufferModeAutoFull) {
+                cachedPeer.second.netbuf = defaultBufferMs;
+            }
+        }
+    }
 }
 
 
@@ -6176,7 +6194,9 @@ void SonobusAudioProcessor::commitCacheForPeer(RemotePeer * retpeer)
     }
 
     PeerStateCache newcache;
-    newcache.netbuf = retpeer->buffertimeMs;
+    newcache.netbuf = retpeer->autosizeBufferMode == AutoNetBufferModeAutoFull && !mRememberAutoNetbuf
+        ? mBufferTime.get() * 1000.0f
+        : retpeer->buffertimeMs;
     newcache.netbufauto = retpeer->autosizeBufferMode;
     newcache.name = retpeer->userName;
     newcache.sendFormat = retpeer->formatIndex;
@@ -6237,7 +6257,9 @@ bool SonobusAudioProcessor::findAndLoadCacheForPeer(RemotePeer * retpeer)
     if (found != mPeerStateCacheMap.end()) {
         const PeerStateCache & cache = found->second;
         retpeer->autosizeBufferMode = (AutoNetBufferMode) cache.netbufauto;
-        retpeer->buffertimeMs = cache.netbuf;
+        retpeer->buffertimeMs = cache.netbufauto == AutoNetBufferModeAutoFull && !mRememberAutoNetbuf
+            ? mBufferTime.get() * 1000.0f
+            : cache.netbuf;
         retpeer->formatIndex = cache.sendFormat;
         retpeer->numChanGroups = cache.numChanGroups; // restore this?
         retpeer->gain = cache.mainGain;
@@ -8607,6 +8629,7 @@ void SonobusAudioProcessor::getStateInformationWithOptions(MemoryBlock& destData
     extraTree.setProperty(changeQualForAllKey, mChangingDefaultAudioCodecChangesAll, nullptr);
     extraTree.setProperty(changeRecvQualForAllKey, mChangingDefaultRecvAudioCodecChangesAll, nullptr);
     extraTree.setProperty(defRecordOptionsKey, var((int)mDefaultRecordingOptions), nullptr);
+    extraTree.setProperty(rememberAutoNetbufKey, mRememberAutoNetbuf, nullptr);
     extraTree.setProperty(defRecordFormatKey, var((int)mDefaultRecordingFormat), nullptr);
     extraTree.setProperty(defRecordBitsKey, var((int)mDefaultRecordingBitsPerSample), nullptr);
     extraTree.setProperty(recordSelfPreFxKey, mRecordInputPreFX, nullptr);
@@ -8684,7 +8707,7 @@ void SonobusAudioProcessor::getStateInformationWithOptions(MemoryBlock& destData
         // update state with our recents info
         peerCacheTree.removeAllChildren(nullptr);
         for (auto & info : mPeerStateCacheMap) {
-            peerCacheTree.appendChild(info.second.getValueTree(), nullptr);
+            peerCacheTree.appendChild(info.second.getValueTree(mRememberAutoNetbuf), nullptr);
         }
     } else {
         tempstate.removeChild(peerCacheTree, nullptr);
@@ -8751,6 +8774,8 @@ void SonobusAudioProcessor::setStateInformationWithOptions (const void* data, in
 
             uint32 opts = (uint32)(int) extraTree.getProperty(defRecordOptionsKey, (int)mDefaultRecordingOptions);
             setDefaultRecordingOptions(opts);
+
+            setRememberAutoNetbuf(extraTree.getProperty(rememberAutoNetbufKey, mRememberAutoNetbuf));
 
             uint32 fmt = (uint32)(int) extraTree.getProperty(defRecordFormatKey, (int)mDefaultRecordingFormat);
             setDefaultRecordingFormat((RecordFileFormat)fmt);
@@ -8990,12 +9015,14 @@ SonobusAudioProcessor::PeerStateCache::PeerStateCache()
 }
 
 
-ValueTree SonobusAudioProcessor::PeerStateCache::getValueTree() const
+ValueTree SonobusAudioProcessor::PeerStateCache::getValueTree(bool rememberAutoNetbuf) const
 {
     ValueTree item(peerStateCacheKey);
     
     item.setProperty(peerNameKey, name, nullptr);
-    item.setProperty(peerNetbufKey, netbuf, nullptr);
+    if (netbufauto != SonobusAudioProcessor::AutoNetBufferModeAutoFull || rememberAutoNetbuf) {
+        item.setProperty(peerNetbufKey, netbuf, nullptr);
+    }
     item.setProperty(peerNetbufAutoKey, netbufauto, nullptr);
     item.setProperty(peerSendFormatKey, sendFormat, nullptr);
     item.setProperty(numChanGroupsKey, numChanGroups, nullptr);
@@ -9098,7 +9125,7 @@ void SonobusAudioProcessor::storePeerCacheToState()
     // update state with our recents info
     peerCacheTree.removeAllChildren(nullptr);
     for (auto & info : mPeerStateCacheMap) {
-        peerCacheTree.appendChild(info.second.getValueTree(), nullptr);        
+        peerCacheTree.appendChild(info.second.getValueTree(mRememberAutoNetbuf), nullptr);
     }
 
 }
