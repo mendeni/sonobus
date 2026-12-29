@@ -5785,6 +5785,10 @@ bool SonobusAudioProcessor::getRemotePeerLatencyInfo(int index, LatencyInfo & re
             retinfo.legacy = true;
         }
 
+        const auto sendDelayMs = mSendDelayMs.get();
+        retinfo.outgoingMs += sendDelayMs;
+        retinfo.totalRoundtripMs += sendDelayMs;
+
         return true;
     }
     return false;          
