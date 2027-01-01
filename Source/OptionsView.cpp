@@ -395,7 +395,7 @@ OptionsView::OptionsView(SonobusAudioProcessor& proc, std::function<AudioDeviceM
     mOptionsSendDelaySlider->setTitle(senddelayname);
     mOptionsSendDelaySlider->setRange(0.0, 1000.0, 1.0);
     mOptionsSendDelaySlider->setName("senddelay");
-    mOptionsSendDelaySlider->setTextValueSuffix(" ms");
+    mOptionsSendDelaySlider->setTextValueSuffix(" " + TRANS(""));
     mOptionsSendDelaySlider->setSliderSnapsToMousePosition(false);
     mOptionsSendDelaySlider->setChangeNotificationOnlyOnRelease(true);
     mOptionsSendDelaySlider->setDoubleClickReturnValue(true, 0.0);
